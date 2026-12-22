@@ -1,0 +1,11 @@
+# Local Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Large / generated training artifacts & downloaded datasets
+checkpoints/
+data/
+
+# Personal notes / context (never push to GitHub)
+context-past-conversation.txt
