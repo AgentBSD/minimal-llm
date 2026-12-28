@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Build a 2026 Frontier LLM — Block-by-Block Implementation Blueprint</title>
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0f1623;
+    --surface-2: #151f31;
+    --surface-3: #1c2940;
+    --border: #24334e;
+    --border-hi: #3b5582;
+    --text: #e8eef9;
+    --muted: #98abc9;
+    --dim: #667a9c;
+    --blue: #60a5fa;
+    --blue-bg: rgba(96, 165, 250, 0.12);
+    --cyan: #22d3ee;
+    --cyan-bg: rgba(34, 211, 238, 0.12);
+    --green: #34d399;
+    --green-bg: rgba(52, 211, 153, 0.12);
+    --purple: #a78bfa;
+    --purple-bg: rgba(167, 139, 250, 0.12);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.12);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.12);
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.58;
+    font-size: 14.5px;
+  }
+
+  /* Sticky Top Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(8, 12, 20, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .head-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .brand h1 { font-size: 1.12rem; font-weight: 800; letter-spacing: -0.02em; }
+  .brand h1 span { color: var(--blue); }
+  .brand p { font-size: 0.76rem; color: var(--dim); }
+
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill-link {
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    background: var(--amber-bg);
+    color: var(--amber);
+    transition: filter 0.14s;
+  }
+  .pill-link:hover { filter: brightness(1.18); }
+
+  .mode-switch {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 3px;
+    border-radius: 8px;
+    gap: 3px;
+  }
+  .mode-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .mode-btn.active { background: var(--blue-bg); color: var(--blue); }
+
+  /* Progress strip */
+  .progress-wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 20px 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .bar-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--blue), var(--green));
+    transition: width 0.25s ease;
+  }
+
+  /* Main Container */
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 22px 20px 80px;
+  }
+
+  /* Assembly Map (Overview Strip) */
+  .map-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 24px;
+  }
+  .map-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .map-title h2 { font-size: 1.05rem; font-weight: 800; }
+  .map-title span { font-size: 0.8rem; color: var(--muted); }
+
+  .phase-rows { display: flex; flex-direction: column; gap: 10px; }
+  .phase-row {
+    display: grid;
+    grid-template-columns: 155px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+  @media (max-width: 780px) { .phase-row { grid-template-columns: 1fr; } }
+  .phase-lbl {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--dim);
+  }
+  .chip-flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .flow-arrow { color: var(--dim); font-weight: 700; font-size: 0.85rem; }
+  .map-chip {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 0.79rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.14s;
+  }
+  .map-chip:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .map-chip.done { border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.08); }
+  .map-chip .num { font-family: var(--mono); font-size: 0.7rem; color: var(--cyan); font-weight: 800; }
+  .map-chip .ftag { font-size: 0.64rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: var(--purple-bg); color: var(--purple); }
+  .map-chip.hidden-core { display: none; }
+
+  /* Block Cards */
+  .phase-divider {
+    margin: 30px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .phase-divider h2 { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.015em; }
+  .phase-divider span { font-size: 0.8rem; color: var(--dim); }
+
+  .block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 18px;
+    overflow: hidden;
+    scroll-margin-top: 108px;
+    transition: border-color 0.15s;
+  }
+  .block.done { border-color: rgba(52, 211, 153, 0.4); }
+  .block.hidden-core { display: none; }
+
+  .block-head {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bh-left { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+  .b-id {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--blue-bg);
+    color: var(--blue);
+    border: 1px solid rgba(96, 165, 250, 0.3);
+  }
+  .b-id.frontier { background: var(--purple-bg); color: var(--purple); border-color: rgba(167,139,250,0.35); }
+  .b-id.train { background: var(--green-bg); color: var(--green); border-color: rgba(52,211,153,0.35); }
+  .b-id.serve { background: var(--amber-bg); color: var(--amber); border-color: rgba(251,191,36,0.35); }
+
+  .block-head h3 { font-size: 1.06rem; font-weight: 800; letter-spacing: -0.01em; }
+  .status-pill {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .sp-core { background: var(--cyan-bg); color: var(--cyan); }
+  .sp-2026 { background: var(--purple-bg); color: var(--purple); }
+
+  .check-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .check-lbl input { accent-color: var(--green); width: 14px; height: 14px; cursor: pointer; }
+
+  /* Contract Strip: INPUT -> WEIGHTS -> OUTPUT */
+  .contract {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  @media (max-width: 820px) { .contract { grid-template-columns: 1fr; } }
+  .c-cell {
+    background: #0c121e;
+    padding: 10px 16px;
+    font-size: 0.82rem;
+  }
+  .c-cell .c-lbl {
+    font-size: 0.67rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--dim);
+    margin-bottom: 3px;
+  }
+  .c-cell code {
+    font-family: var(--mono);
+    font-size: 0.79rem;
+    color: var(--cyan);
+  }
+
+  /* Body Grid: Left = Implementation Logic (Pseudocode), Right = Concrete Trace + Architect Knobs */
+  .block-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 18px;
+    padding: 18px;
+  }
+  @media (max-width: 920px) { .block-body { grid-template-columns: 1fr; } }
+
+  .panel-h {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--dim);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .file-tag {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--cyan);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  pre.bp {
+    font-family: var(--mono);
+    font-size: 0.81rem;
+    line-height: 1.65;
+    background: #090e18;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 13px 15px;
+    overflow-x: auto;
+    color: #dbe7fa;
+  }
+  .kw { color: #c084fc; font-weight: 700; }
+  .fn { color: #60a5fa; font-weight: 600; }
+  .cm { color: #6c80a3; }
+  .sh { color: #22d3ee; }
+  .num { color: #fbbf24; }
+  .gn { color: #34d399; }
+
+  .trace-box {
+    background: #0c121e;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    border-radius: 8px;
+    padding: 11px 13px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .trace-box strong { color: var(--text); }
+  .trace-box code {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    background: var(--surface-2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #c8e1ff;
+  }
+
+  .knobs {
+    background: #0c121e;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--amber);
+    border-radius: 8px;
+    padding: 11px 13px;
+    font-size: 0.83rem;
+    color: var(--muted);
+  }
+  .knobs ul { padding-left: 16px; margin-top: 5px; }
+  .knobs li { margin-bottom: 5px; }
+  .knobs li strong { color: var(--text); }
+  .knobs .bad { color: var(--red); font-weight: 600; }
+
+  footer {
+    text-align: center;
+    padding: 26px 20px;
+    border-top: 1px solid var(--border);
+    color: var(--dim);
+    font-size: 0.8rem;
+  }
+  footer a { color: var(--blue); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-inner">
+    <div class="brand">
+      <h1>Build a Frontier LLM <span>Piece by Piece</span></h1>
+      <p>14 concrete architectural blocks — exact inputs, pseudocode logic, traces &amp; knobs (no Python boilerplate, no dead 1990s architectures)</p>
+    </div>
+    <div class="head-actions">
+      <div class="mode-switch">
+        <button class="mode-btn active" data-mode="all">Full 2026 Frontier (14 Blocks)</button>
+        <button class="mode-btn" data-mode="core">Minimal Core GPT (8 Blocks)</button>
+      </div>
+      <a class="pill-link" href="why-transformers.html">Why Transformers Won &rarr;</a>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <span id="prog-text">Mastered 0 / 14 blocks</span>
+    <div class="bar-bg"><div class="bar-fill" id="prog-bar"></div></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ==================== VISUAL BLOCK ASSEMBLY MAP ==================== -->
+  <section class="map-card">
+    <div class="map-title">
+      <h2>Master Assembly Map — Click Any Block to Jump Straight to Its Build Spec</h2>
+      <span>Everything Claude, Gemini, GPT &amp; DeepSeek actually use in 2026 (nothing obsolete)</span>
+    </div>
+    <div class="phase-rows">
+      <div class="phase-row">
+        <div class="phase-lbl">A · Data &amp; Inputs</div>
+        <div class="chip-flow">
+          <button class="map-chip" data-jump="blk-01" data-tier="frontier"><span class="num">01</span>Data &amp; Packing <span class="ftag">SCALE</span></button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-02" data-tier="core"><span class="num">02</span>Byte-BPE Tokenizer</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-03" data-tier="core"><span class="num">03</span>Embeddings + Vision/Audio</button>
+        </div>
+      </div>
+
+      <div class="phase-row">
+        <div class="phase-lbl">B · Model Layers (&times;N)</div>
+        <div class="chip-flow">
+          <button class="map-chip" data-jump="blk-04" data-tier="core"><span class="num">04</span>RMSNorm + Residual Bus</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-05" data-tier="core"><span class="num">05</span>RoPE Positions</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-06" data-tier="core"><span class="num">06</span>Attention (GQA/MLA/Flash)</button>
+          <span class="flow-arrow">+</span>
+          <button class="map-chip" data-jump="blk-07" data-tier="frontier"><span class="num">07</span>Hybrid Linear/Window <span class="ftag">2026</span></button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-08" data-tier="core"><span class="num">08</span>SwiGLU &rarr; Sparse MoE</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-09" data-tier="core"><span class="num">09</span>LM Head &amp; Sampling</button>
+        </div>
+      </div>
+
+      <div class="phase-row">
+        <div class="phase-lbl">C · Training Pipeline</div>
+        <div class="chip-flow">
+          <button class="map-chip" data-jump="blk-10" data-tier="core"><span class="num">10</span>Pretrain + AdamW + 4D</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-11" data-tier="frontier"><span class="num">11</span>Chat SFT &amp; Tool Format</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-12" data-tier="frontier"><span class="num">12</span>DPO &amp; GRPO RLVR <span class="ftag">R1/o3</span></button>
+        </div>
+      </div>
+
+      <div class="phase-row">
+        <div class="phase-lbl">D · Production &amp; RSI</div>
+        <div class="chip-flow">
+          <button class="map-chip" data-jump="blk-13" data-tier="frontier"><span class="num">13</span>vLLM, KV Cache &amp; Quant</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-14" data-tier="frontier"><span class="num">14</span>Agents, MCP, Evals &amp; RSI</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHASE A ==================== -->
+  <div class="phase-divider">
+    <h2>Phase A · Data &amp; Turning the World into Vectors</h2>
+    <span>Blocks 01–03 · Everything that happens before Layer 1</span>
+  </div>
+
+  <!-- BLOCK 01 -->
+  <article class="block" id="blk-01" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id frontier">BLOCK 01</span>
+        <h3>Data Pipeline, Synthetic Data &amp; Sequence Packing</h3>
+        <span class="status-pill sp-2026">Frontier Essential</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-01"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Raw web crawls, GitHub repos, textbooks, papers, synthetic reasoning traces</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Quality classifiers, MinHash deduplication index, domain mixing weights</div>
+      <div class="c-cell"><div class="c-lbl">Output</div><code>tokens_bin</code> — packed 1D token stream sliced into <code>(B, T)</code> batches</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (What You Tell AI to Build) <span class="file-tag">Pre-stage to train_pretrain.py</span></div>
+        <pre class="bp"><span class="kw">for each</span> document <span class="kw">in</span> raw_corpus:
+    <span class="kw">if</span> is_duplicate(document) <span class="kw">or</span> quality_score(document) &lt; threshold:
+        drop(document)                 <span class="cm">// garbage in = garbage out</span>
+
+<span class="cm">// Mix domains (web + code + math + synthetic textbooks)</span>
+stream = sample_by_domain_ratio(clean_docs, synthetic_docs)
+
+<span class="cm">// Pack documents back-to-back so GPU wastes 0% on padding</span>
+packed = []
+<span class="kw">for</span> doc <span class="kw">in</span> stream:
+    packed.append( tokenizer.encode(doc) + [&lt;|eos|&gt;] )
+
+<span class="cm">// Slice into fixed training windows of length T</span>
+x = packed[i : i + T]                  <span class="sh">// shape: (B, T)</span>
+y = packed[i + 1 : i + T + 1]          <span class="sh">// next token at every spot</span>
+doc_mask = block_attention_across(&lt;|eos|&gt;) <span class="cm">// don't bleed doc A into doc B</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          <strong>Raw:</strong> Doc 1 (<code>"def add(a,b):..."</code>, 40 tok) + Doc 2 (<code>"Napoleon..."</code>, 88 tok)<br/>
+          <strong>Packed window (T=128):</strong> <code>[Doc1..., &lt;|eos|&gt;, Doc2...]</code> — zero wasted padding tokens! Cross-doc attention is masked at <code>&lt;|eos|&gt;</code> so Napoleon doesn't attend to Python variables.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Synthetic Data (2026 edge):</strong> Frontier labs use strong models to rewrite noisy web pages into clean textbook/Q&amp;A traces — often beats 10&times; more raw web text.</li>
+            <li><strong>Data Annealing ("Mid-training"):</strong> In the final ~5–10% of pretraining, swap in ultra-high-quality math/code/long-context data while decaying LR → huge benchmark jump.</li>
+            <li><span class="bad">Silent bug:</span> Duplicate documents cause memorization and inflate fake validation scores if train/val aren't deduplicated together.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 02 -->
+  <article class="block" id="blk-02" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 02</span>
+        <h3>Byte-Level BPE Tokenizer</h3>
+        <span class="status-pill sp-core">Core Block</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-02"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Any UTF-8 string (e.g. <code>"&lt;|user|&gt; 14 + 27"</code>)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Ordered merge table <code>merges[(a, b) &rarr; new_id]</code> + special token IDs</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Integer IDs <code>idx</code> of shape <code>(T,)</code> in range <code>[0, V-1]</code></div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Exact Build Recipe) <span class="file-tag">tokenizer.py</span></div>
+        <pre class="bp"><span class="cm">// BUILD ONCE (offline on sample corpus):</span>
+vocab = {0..255}                               <span class="cm">// all UTF-8 bytes = zero &lt;UNK&gt;</span>
+chunks = regex_split(text)                     <span class="cm">// isolate words, punct, SINGLE digits</span>
+<span class="kw">for</span> new_id <span class="kw">in</span> 256 .. (V - num_special - 1):
+    (a, b) = most_frequent_adjacent_pair(chunks)
+    merges[(a, b)] = new_id
+    chunks = replace_pair(chunks, (a, b), new_id)
+register_special([&lt;|bos|&gt;, &lt;|eos|&gt;, &lt;|user|&gt;, &lt;|assistant|&gt;, &lt;|end|&gt;, &lt;|tool|&gt;])
+
+<span class="cm">// ENCODE(string) at runtime:</span>
+<span class="kw">for</span> piece <span class="kw">in</span> split_special_and_regex(string):
+    <span class="kw">if</span> piece <span class="kw">in</span> special: emit(special[piece])
+    <span class="kw">else</span>:
+        ids = utf8_bytes(piece)
+        <span class="kw">while</span> any adjacent pair exists in merges:
+            pair = pair with LOWEST merge_id   <span class="cm">// NOT left-to-right!</span>
+            ids = replace_pair(ids, pair, merges[pair])</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          <strong>In:</strong> <code>"Compute 14 + 27"</code> (15 bytes)<br/>
+          <strong>Pre-split:</strong> <code>["Compute", " ", "1", "4", " ", "+", " ", "2", "7"]</code><br/>
+          <strong>Out:</strong> <code>[310, 32, 49, 52, 32, 43, 32, 50, 55]</code> (9 IDs; digits stay isolated!).
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Vocab size V:</strong> Small models use 512–32K; frontier models (Llama-3, Qwen, Gemini) use <strong>100K–256K</strong> to compress English, code, and non-English languages ~4 chars/token.</li>
+            <li><strong>Single-digit regex:</strong> Mandatory if you want clean arithmetic learning; merging <code>"142"</code> into 1 token forces memorization instead of base-10 carry logic.</li>
+            <li><span class="bad">Silent bug:</span> Merging left-to-right instead of lowest-merge-rank produces inconsistent tokenizations that degrade accuracy.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 03 -->
+  <article class="block" id="blk-03" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 03</span>
+        <h3>Token Embeddings + Native Multimodal Patch Encoders</h3>
+        <span class="status-pill sp-core">Core + Multimodal</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-03"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Text IDs <code>(B, T)</code> · Optional Image <code>(H, W, 3)</code> · Audio frames</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div><code>W_E: (V, C)</code> + Vision Patch Encoder (ViT) + Projection <code>W_vis</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Unified sequence of vectors <code>x: (B, T_total, C)</code> entering Layer 1</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (How Text, Images &amp; Audio Share ONE Brain) <span class="file-tag">model.py → tok_emb</span></div>
+        <pre class="bp"><span class="cm">// 1. Text tokens: table lookup (row idx of W_E)</span>
+x_text = W_E[idx]                              <span class="sh">// (B, T_text, C)</span>
+
+<span class="cm">// 2. Images (how Gemini / Claude / GPT-4o see — NO CNNs needed!):</span>
+patches = slice_image_into_14x14_tiles(image)  <span class="sh">// e.g. 256 patches</span>
+v_vecs  = VisionTransformer(patches)           <span class="cm">// same Transformer block!</span>
+x_img   = LinearProject(v_vecs)                <span class="sh">// (B, T_img, C) — exact width C!</span>
+
+<span class="cm">// 3. Audio: slice spectrogram into 20ms frames -&gt; LinearProject -&gt; width C</span>
+
+<span class="cm">// 4. Concatenate everything into ONE sequence on the Residual Stream:</span>
+x = concat([x_text_before, x_img, x_text_after], dim=time) <span class="sh">// (B, T_total, C)</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Prompt: <code>"Describe "</code> (2 text tokens) + <code>[image]</code> (256 image patch vectors) + <code>" in 1 line"</code> (3 text tokens) → becomes ONE sequence of <strong>261 vectors</strong>, each of width <code>C</code>. Layers 1..L don't even know or care which vectors came from pixels vs words!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Width C (d_model):</strong> Controls the bandwidth of the residual stream (128 on CPU, 4096 on 8B, 8192+ on 70B+).</li>
+            <li><strong>Weight Tying:</strong> Share <code>W_E</code> with final output matrix <code>lm_head</code> on small models (&lt;1B); untie on big models so input/output spaces don't fight.</li>
+            <li><strong>Why no CNNs:</strong> Vision Transformers (ViT) slice images into patches and use the exact same Attention math, scaling cleanly with data &amp; TPUs/GPUs.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ==================== PHASE B ==================== -->
+  <div class="phase-divider">
+    <h2>Phase B · Inside One Layer of the Model (Repeated L Times)</h2>
+    <span>Blocks 04–09 · The exact operations inside a 2026 Hybrid MoE Transformer</span>
+  </div>
+
+  <!-- BLOCK 04 -->
+  <article class="block" id="blk-04" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 04</span>
+        <h3>Pre-RMSNorm &amp; The Residual Stream Bus</h3>
+        <span class="status-pill sp-core">Core Block</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-04"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Residual stream <code>x: (B, T, C)</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Learned per-channel gain vector <code>gamma: (C,)</code> (initialized to 1.0)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Updated residual stream <code>x: (B, T, C)</code> (exact same shape!)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (The Wrapper Around Every Layer) <span class="file-tag">model.py → RMSNorm &amp; TransformerBlock</span></div>
+        <pre class="bp"><span class="kw">function</span> <span class="fn">RMSNorm</span>(x, gamma):
+    rms = sqrt( mean(x * x, last_dim) + 1e-6 ) <span class="sh">// (B, T, 1)</span>
+    <span class="kw">return</span> (x / rms) * gamma                   <span class="cm">// rescale vector energy to ~1</span>
+
+<span class="cm">// Every Transformer layer wraps its two sublayers in Pre-Norm + Residual:</span>
+<span class="kw">function</span> <span class="fn">Layer</span>(x):
+    h = <span class="fn">RMSNorm</span>(x, gamma_1)
+    x = x + <span class="fn">SequenceMixer</span>(h)                   <span class="cm">// Attention OR Linear/DeltaNet</span>
+    h = <span class="fn">RMSNorm</span>(x, gamma_2)
+    x = x + <span class="fn">ChannelMixer</span>(h)                    <span class="cm">// SwiGLU OR Sparse MoE</span>
+    <span class="kw">return</span> x</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Token vector <code>x = [3.0, -4.0, 0.0, 0.0]</code> → <code>rms = sqrt((9+16)/4) = 2.5</code> → normalized <code>h = [1.2, -1.6, 0, 0]</code>. Sublayer outputs small update <code>dx = [0.1, 0.2, -0.1, 0.0]</code> → new stream is <code>x + dx = [3.1, -3.8, -0.1, 0.0]</code>.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Pre-Norm vs Post-Norm:</strong> ALWAYS normalize <em>before</em> the sublayer, never on the <code>x + ...</code> highway, or 32+ layer models fail to train.</li>
+            <li><strong>Init depth scaling:</strong> Scale each block's final output projection by <code>0.02 / sqrt(2 * L)</code> so adding <code>2L</code> random blocks doesn't explode variance at step 0.</li>
+            <li><span class="bad">Silent bug:</span> Putting AdamW weight decay on <code>gamma</code> shrinks it toward 0 and degrades loss; always exempt 1D norm vectors.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 05 -->
+  <article class="block" id="blk-05" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 05</span>
+        <h3>RoPE (Rotary Position Embeddings)</h3>
+        <span class="status-pill sp-core">Core Block</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-05"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Projected <code>Q: (B, H, T, D)</code> &amp; <code>K: (B, H_kv, T, D)</code> + token positions <code>0..T-1</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Non-trainable precomputed <code>cos, sin</code> tables of shape <code>(T_max, D/2)</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Position-rotated <code>Q_rot, K_rot</code> (same shapes; <code>V</code> is NOT rotated)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Exact 2D Rotation) <span class="file-tag">model.py → apply_rope()</span></div>
+        <pre class="bp"><span class="cm">// Precompute once: different dimension pairs spin at different speeds</span>
+<span class="kw">for</span> i <span class="kw">in</span> 0 .. (D/2 - 1):
+    freq[i] = 1.0 / (theta ^ (2*i / D))        <span class="cm">// theta = 10,000 (or 500K–1M for long ctx)</span>
+
+<span class="cm">// At position m, rotate each adjacent pair (x_even, x_odd) by angle (m * freq[i]):</span>
+<span class="kw">function</span> <span class="fn">RoPE</span>(vec, pos):
+    (x1, x2) = split_even_odd_pairs(vec)       <span class="sh">// each (B, H, T, D/2)</span>
+    angle = pos * freq                         <span class="cm">// fast pairs = local; slow = long-range</span>
+    out_even = x1 * cos(angle) - x2 * sin(angle)
+    out_odd  = x1 * sin(angle) + x2 * cos(angle)
+    <span class="kw">return</span> interleave(out_even, out_odd)</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Token 5's Query is rotated by <code>5&theta;</code>; Token 2's Key is rotated by <code>2&theta;</code>. When Attention takes their dot product, <code>dot(rot(5&theta;)q, rot(2&theta;)k)</code> depends <strong>strictly on <code>(5 - 2) = 3</code> steps apart</strong> — identical whether at positions (5, 2) or (505, 502)!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Base <code>theta</code> for Long Context:</strong> Increasing <code>theta</code> from <code>10,000</code> → <code>500,000</code>–<code>10,000,000</code> (plus YaRN frequency scaling) is how Llama-3 / Qwen / Gemini extend context from 8K → 128K–1M tokens!</li>
+            <li><strong>Only rotate Q and K:</strong> Never rotate V (rotation encodes relative distance for matching, not content).</li>
+            <li><span class="bad">Silent bug:</span> During KV-cache decode, forgetting to slice <code>cos/sin</code> at <code>start_pos = cached_len</code> stamps every new token with position 0 and breaks generation!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 06 -->
+  <article class="block" id="blk-06" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 06</span>
+        <h3>Full Causal Attention (GQA, DeepSeek MLA &amp; FlashAttention)</h3>
+        <span class="status-pill sp-core">Core Block</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-06"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Normalized <code>h: (B, T, C)</code> + optional cached <code>(K_past, V_past)</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div><code>W_Q: (C, H&middot;D)</code>, <code>W_K, W_V: (C, H_kv&middot;D)</code>, <code>W_O: (C, C)</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Context mix <code>y: (B, T, C)</code> + updated KV cache</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (The Engine of Modern AI) <span class="file-tag">model.py → CausalSelfAttention</span></div>
+        <pre class="bp">Q = RoPE( reshape(h @ W_Q, (B, H,    T, D)) )  <span class="cm">// "what am I looking for?"</span>
+K = RoPE( reshape(h @ W_K, (B, H_kv, T, D)) )  <span class="cm">// "what do I advertise?"</span>
+V =       reshape(h @ W_V, (B, H_kv, T, D))    <span class="cm">// "what info do I pass on?"</span>
+
+<span class="kw">if</span> kv_cache: K, V = concat(K_past, K), concat(V_past, V)
+<span class="kw">if</span> H_kv &lt; H: repeat_kv_heads(K, V, factor = H / H_kv)  <span class="cm">// GQA!</span>
+
+<span class="cm">// FlashAttention executes these 4 lines fused inside GPU SRAM (zero T×T HBM write):</span>
+scores = (Q @ K.transpose) / sqrt(D)           <span class="sh">// (B, H, T, T) — O(T²)</span>
+scores = mask_future_with_neg_inf(scores)      <span class="cm">// block j &gt; i (no cheating)</span>
+weights = softmax(scores, last_dim)            <span class="cm">// each row sums to 1.0</span>
+y = reshape(weights @ V, (B, T, C)) @ W_O      <span class="sh">// mix heads -&gt; (B, T, C)</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace + MLA Upgrade</div>
+        <div class="trace-box">
+          <strong>Row 3 ("sat")</strong> dots its <code>Q</code> with <code>K</code> of <code>["The","cat","sat","on"]</code> → raw <code>[0.9, 6.1, 3.5, 5.4]</code> → divide by <code>sqrt(D)</code> &amp; mask <code>"on"</code> to <code>-inf</code> → softmax gives <code>[6%, 71%, 23%, 0%]</code> → outputs <code>0.06&middot;V_The + 0.71&middot;V_cat + 0.23&middot;V_sat</code>.<br/>
+          <strong>DeepSeek MLA upgrade:</strong> Instead of caching separate K and V, compress <code>h</code> down to ONE tiny latent vector <code>c_KV</code> (e.g. 512 dims) and cache only <code>c_KV</code> → <strong>90%+ smaller KV cache</strong>!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong><code>H_kv</code> (GQA ratio):</strong> Setting <code>H_kv = H / 4</code> or <code>H / 8</code> slashes KV VRAM 4–8&times; with ~0 quality loss.</li>
+            <li><strong><code>1 / sqrt(D)</code>:</strong> Without it, large <code>D</code> pushes scores to &plusmn;25 → softmax saturates to <code>[1, 0, 0]</code> → zero gradients.</li>
+            <li><span class="bad">Silent bug:</span> Missing or off-by-one causal mask makes training loss look "amazing" (~0.37) while breaking generation completely.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 07 -->
+  <article class="block" id="blk-07" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id frontier">BLOCK 07</span>
+        <h3>2026 Hybrid Attention Layer (Gated DeltaNet / Sliding Window)</h3>
+        <span class="status-pill sp-2026">2026 Shift (~50% of New Models)</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-07"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Normalized <code>h: (B, T, C)</code> + fixed-size recurrent state <code>S: (B, H, D, D)</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div><code>W_Q, W_K, W_V</code> + forget gate <code>W_alpha</code> + write gate <code>W_beta</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div><code>y: (B, T, C)</code> + updated fixed-size <code>S</code> (ZERO growing KV cache!)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Two Real 2026 Production Recipes) <span class="file-tag">Qwen3.5/4 · Gemma 4 · MiniMax</span></div>
+        <pre class="bp"><span class="cm">// OPTION A — Gated DeltaNet / Linear Recurrent Layer (Qwen hybrid 3:1):</span>
+<span class="kw">for</span> t <span class="kw">in</span> 0 .. T-1:                             <span class="cm">// parallelized in chunks on GPU!</span>
+    old_val = S.T @ k[t]                       <span class="cm">// what memory S already predicts for k[t]</span>
+    error   = v[t] - old_val                   <span class="cm">// Delta rule: only store the NEW info!</span>
+    S       = alpha[t] * S + beta[t] * outer(k[t], error) <span class="sh">// fixed (D×D) state!</span>
+    y[t]    = S.T @ q[t]                       <span class="cm">// O(1) memory &amp; O(1) time per token!</span>
+
+<span class="cm">// OPTION B — Sliding Window Attention (Gemma 4 hybrid 5:1):</span>
+mask = attend ONLY to last W tokens (e.g. W = 1024 or 4096)
+
+<span class="cm">// HYBRID STACK RULE (why pure linear fails &amp; hybrid wins):</span>
+<span class="kw">if</span> layer_idx % 4 == 3: use <span class="fn">Block_06_Full_Attention</span>  <span class="cm">// exact needle recall anchor!</span>
+<span class="kw">else</span>:                  use <span class="fn">Block_07_Linear_or_Window</span> <span class="cm">// fast O(T), tiny memory</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          In a 32-layer model at 128K context:<br/>
+          • <strong>Pure Full Attention:</strong> 32 layers store 128K KV caches (huge VRAM!).<br/>
+          • <strong>3:1 Hybrid (24 DeltaNet + 8 Full Attn):</strong> Only 8 layers need KV caches → <strong>4&times; less KV VRAM &amp; 3&times; faster long-context throughput</strong>, while the 8 full-attention layers preserve exact verbatim recall!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Hybrid Ratio:</strong> <code>3:1</code> (Qwen DeltaNet) or <code>5:1</code> (Gemma 4 local:global) is the late-2026 empirical sweet spot.</li>
+            <li><strong>Why pure SSM/Mamba loses:</strong> Compressing 200K tokens into a fixed matrix <code>S</code> causes a measurable <strong>recall gap</strong> on exact copying / needle-in-a-haystack retrieval.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 08 -->
+  <article class="block" id="blk-08" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 08</span>
+        <h3>Feed-Forward MLP: Dense SwiGLU &rarr; Sparse MoE</h3>
+        <span class="status-pill sp-core">Core + Frontier MoE</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-08"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Normalized <code>h: (B, T, C)</code> (each token processed independently)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Dense: <code>W_gate, W_up, W_down</code> · MoE: <code>E</code> expert MLPs + <code>W_router: (C, E)</code> + <code>bias: (E,)</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div><code>out: (B, T, C)</code> (where ~67% of dense params &amp; ~90% of MoE params live!)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Dense &amp; Frontier MoE Upgrade) <span class="file-tag">model.py → SwiGLU</span></div>
+        <pre class="bp"><span class="cm">// DENSE VERSION (small/medium models, hidden M ≈ 8/3 * C):</span>
+<span class="kw">function</span> <span class="fn">SwiGLU</span>(h):
+    <span class="kw">return</span> ( SiLU(h @ W_gate) * (h @ W_up) ) @ W_down  <span class="sh">// (B, T, C)</span>
+
+<span class="cm">// FRONTIER SPARSE MoE VERSION (DeepSeek-V3/V4, Qwen3/4, Llama 4, GPT/Gemini):</span>
+<span class="kw">function</span> <span class="fn">MoE</span>(h):
+    router_scores = h @ W_router                       <span class="sh">// (B, T, E) e.g. E=256</span>
+    top_ids = TopK_indices(router_scores + load_bias, k=8) <span class="cm">// dynamic balancing!</span>
+    gates   = softmax(router_scores[top_ids])          <span class="sh">// weights for active k</span>
+    out     = <span class="fn">SwiGLU_shared</span>(h)                         <span class="cm">// always-on generalist</span>
+    <span class="kw">for</span> (idx, g) <span class="kw">in</span> zip(top_ids, gates):
+        out += g * <span class="fn">SwiGLU_expert[idx]</span>(h)               <span class="cm">// only run k of E!</span>
+    <span class="kw">return</span> out</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Token <code>"async"</code> enters MoE router → top-2 scores hit <strong>Expert #17 (Python syntax)</strong> at <code>0.68</code> and <strong>Expert #104 (concurrency)</strong> at <code>0.32</code>. Only 2 of 64 experts execute — same FLOPs as a tiny model, knowledge capacity of a 30&times; bigger model!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Active vs Total Params:</strong> DeepSeek-V3 has 671B total / 37B active. Inference speed scales with <em>active</em> params; GPU VRAM scales with <em>total</em> params!</li>
+            <li><strong>Loss-Free Load Balancing (DeepSeek-V3):</strong> After each step, nudge <code>load_bias[e]</code> down if expert <code>e</code> got too many tokens and up if starved — prevents <strong>Router Collapse</strong> without adding a gradient-corrupting auxiliary loss.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 09 -->
+  <article class="block" id="blk-09" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id">BLOCK 09</span>
+        <h3>Output Head, Cross-Entropy Loss &amp; Decoding / Speculative Decoding</h3>
+        <span class="status-pill sp-core">Core Block</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-09"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Final residual stream <code>x_L: (B, T, C)</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Final <code>RMSNorm</code> + unembedding matrix <code>W_U: (C, V)</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Training: scalar <code>loss</code> · Inference: next token ID <code>next_id</code></div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Training Loss vs Inference Sampling) <span class="file-tag">model.py → forward() &amp; generate()</span></div>
+        <pre class="bp">logits = <span class="fn">RMSNorm</span>(x_L) @ W_U                    <span class="sh">// (B, T, V) raw scores</span>
+
+<span class="cm">// MODE 1 — TRAINING:</span>
+probs = softmax(logits, last_dim)
+loss  = mean( -log(probs[true_target_id]) )    <span class="cm">// ignore where target == -100</span>
+
+<span class="cm">// MODE 2 — INFERENCE (pick 1 token from last position):</span>
+z = logits[:, -1, :] / temperature             <span class="cm">// T=0 greedy; T=0.7–1.0 creative</span>
+z = keep_only_top_k_or_top_p(z)                <span class="cm">// cut long-tail junk tokens</span>
+next_id = sample_categorical(softmax(z))
+
+<span class="cm">// SPEEDUP — SPECULATIVE DECODING (2–3x faster, mathematically IDENTICAL output):</span>
+draft_5 = tiny_draft_model.generate(5 tokens)  <span class="cm">// super cheap</span>
+big_probs = big_model.forward_parallel(draft_5)<span class="cm">// verify all 5 in ONE forward pass!</span>
+accept longest matching prefix + resample first mismatch</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          <strong>Training check:</strong> Random step-0 logits give uniform <code>P = 1/V</code> → loss MUST equal <code>ln(V)</code> (<code>6.24</code> for V=512; <code>11.76</code> for V=128K).<br/>
+          <strong>Decoding:</strong> Logits <code>["on": 5.2, "down": 3.8, "cat": -4.0]</code> → at <code>T=0.8</code> gives <code>[84%, 15%, 0%]</code> → rolls <code>"on"</code>, appends to prompt, repeats until <code>&lt;|end|&gt;</code>.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Temperature &amp; Top-P:</strong> Use low T (0.0–0.2) for deterministic code/math evals; higher T (0.7–1.0) for RL exploration (GRPO needs diverse rollouts!).</li>
+            <li><strong>Multi-Token Prediction (DeepSeek-V3):</strong> Adding small auxiliary heads that predict <code>t+1</code> AND <code>t+2</code> sharpens training AND gives you a free built-in draft head for speculative decoding!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ==================== PHASE C ==================== -->
+  <div class="phase-divider">
+    <h2>Phase C · Training &amp; Turning Base Models into Reasoners</h2>
+    <span>Blocks 10–12 · Pretraining &rarr; Chat SFT &rarr; DPO / GRPO RLVR</span>
+  </div>
+
+  <!-- BLOCK 10 -->
+  <article class="block" id="blk-10" data-tier="core">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id train">BLOCK 10</span>
+        <h3>Pretraining Loop, AdamW, Mixed Precision &amp; 4D Parallelism</h3>
+        <span class="status-pill sp-core">Core + Scale</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-10"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Packed token stream <code>(B, T)</code> + initialized Model weights <code>&theta;</code></div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>AdamW moments <code>m, v</code> + FP32 master copy (<strong>16 bytes/param total!</strong>)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Pretrained Base Model checkpoint (broad world knowledge + syntax)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (The Complete Optimization Loop) <span class="file-tag">train_pretrain.py</span></div>
+        <pre class="bp"><span class="kw">for</span> step <span class="kw">in</span> 1 .. total_steps:
+    lr = warmup_then_cosine_decay(step)        <span class="cm">// ramp up early, decay smoothly</span>
+    zero_gradients()
+    <span class="kw">for</span> micro <span class="kw">in</span> 1 .. grad_accum:              <span class="cm">// simulate huge batch on small GPU</span>
+        x, y = next_packed_batch()
+        <span class="kw">with</span> autocast(BF16 or FP8):            <span class="cm">// 2x–4x faster Tensor Cores</span>
+            loss = model(x, y) / grad_accum
+        loss.backward()                        <span class="cm">// autodiff computes every ∂L/∂θ</span>
+
+    clip_grad_norm(max_norm = 1.0)             <span class="cm">// block exploding gradient spikes</span>
+    <span class="cm">// AdamW: normalize step by gradient variance + decay 2D matrices only</span>
+    m = 0.90*m + 0.10*g ;  v = 0.95*v + 0.05*(g*g)
+    θ = (1 - lr*wd)*θ - lr * (m_hat / (sqrt(v_hat) + 1e-8))</pre>
+      </div>
+      <div>
+        <div class="panel-h">Multi-GPU 4D Parallelism (When 1 GPU Isn't Enough)</div>
+        <div class="trace-box">
+          • <strong>FSDP / ZeRO-3 (Data Parallel):</strong> Shard weights, grads &amp; AdamW states across GPUs; AllGather per layer.<br/>
+          • <strong>TP (Tensor Parallel):</strong> Split giant matmuls across 8 GPUs inside 1 NVLink node.<br/>
+          • <strong>PP (Pipeline Parallel):</strong> Put Layers 1–20 on Node 0, Layers 21–40 on Node 1.<br/>
+          • <strong>EP (Expert Parallel):</strong> Place different MoE experts on different GPUs (All-to-All dispatch).
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Scaling rule:</strong> Training FLOPs &approx; <code>6 &times; N &times; D</code>. Chinchilla optimal is <code>D = 20N</code>, but modern labs overtrain small models <code>100N–2000N</code> for cheaper inference.</li>
+            <li><strong>Memory trick:</strong> Use <strong>Gradient Checkpointing</strong> (discard intermediate activations, recompute in backward) when VRAM runs out on long contexts.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 11 -->
+  <article class="block" id="blk-11" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id train">BLOCK 11</span>
+        <h3>Post-Training A: Chat SFT &amp; Tool-Use Formatting</h3>
+        <span class="status-pill sp-2026">Chatbot Stage</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-11"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Pretrained Base Model + curated multi-turn dialogues &amp; tool-call traces</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Same exact model weights (fine-tuned at ~5&times;–10&times; lower LR)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Instruction-following Chatbot that emits structured tool calls &amp; stops cleanly</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Only TWO Differences From Pretraining!) <span class="file-tag">train_sft.py</span></div>
+        <pre class="bp"><span class="cm">// 1. Serialize conversation with explicit role delimiters:</span>
+seq = [
+  &lt;|user|&gt;,      "Check CPU temp",           &lt;|end|&gt;,  <span class="cm">// mask = 0 (IGNORE loss)</span>
+  &lt;|assistant|&gt;, &lt;|tool|&gt;, "sensors", &lt;|end|&gt;,         <span class="gn">// mask = 1 (TRAIN loss!)</span>
+  &lt;|tool_out|&gt;,  "Tctl: +48.0 C",            &lt;|end|&gt;,  <span class="cm">// mask = 0 (IGNORE loss)</span>
+  &lt;|assistant|&gt;, "Your CPU is 48°C.",        &lt;|end|&gt;,  <span class="gn">// mask = 1 (TRAIN loss!)</span>
+]
+
+<span class="cm">// 2. Mask all non-assistant tokens with -100 in targets:</span>
+x = seq[:-1]
+y = [ (-100 <span class="kw">if</span> mask[i]==0 <span class="kw">else</span> seq[i+1]) <span class="kw">for</span> i ]
+
+loss = cross_entropy(model(x), y, ignore_index = -100)
+loss.backward() ; optimizer.step()</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Notice how <strong>Tool Use / Function Calling</strong> is NOT a separate neural architecture! It's literally trained inside SFT by putting <code>&lt;|tool|&gt; ... &lt;|end|&gt;</code> in assistant turns (<code>mask=1</code>) and masking out the external <code>&lt;|tool_out|&gt;</code> results (<code>mask=0</code>)!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>LoRA shortcut (single GPU):</strong> Freeze base weights <code>W</code> and only train tiny low-rank matrices <code>A &middot; B</code> added alongside <code>W</code> — cuts VRAM 4&times;–10&times; when fine-tuning 7B–70B open models (Unsloth / TRL).</li>
+            <li><strong>Data quality &gt; quantity:</strong> 10,000 spotless reasoning/coding dialogues routinely beat 1,000,000 noisy scraped chats.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 12 -->
+  <article class="block" id="blk-12" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id train">BLOCK 12</span>
+        <h3>Post-Training B: Alignment (DPO) &amp; Reasoning RL (GRPO / RLVR)</h3>
+        <span class="status-pill sp-2026">DeepSeek-R1 / o3 / Thinking</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-12"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>SFT Policy <code>&pi;</code> + Frozen Reference <code>&pi;_ref</code> + Verifiable Tasks (math, unit tests, proofs)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Policy weights <code>&theta;</code> (no Value Critic, no Reward Model needed in GRPO!)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Reasoning Model that uses long <code>&lt;think&gt;</code> chains, self-checks &amp; backtracks</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (GRPO Online RL Loop) <span class="file-tag">train_rl_grpo.py</span></div>
+        <pre class="bp"><span class="kw">for</span> batch_of_prompts <span class="kw">in</span> verifiable_problem_generator():
+    <span class="kw">for each</span> prompt q <span class="kw">in</span> batch:
+        <span class="cm">// 1. Generate G diverse attempts on-policy (temp &gt; 0)</span>
+        rollouts[1..G] = policy.generate(q, n=G, temp=0.7)
+
+        <span class="cm">// 2. Grade each attempt with deterministic code/math verifier</span>
+        r[1..G] = [ verify_answer(q, o) <span class="kw">for</span> o <span class="kw">in</span> rollouts ]
+        <span class="kw">if</span> std(r) == 0: <span class="kw">continue</span>               <span class="cm">// all right or all wrong = no signal</span>
+
+        <span class="cm">// 3. Relative score within the group (winners &gt; 0, losers &lt; 0)</span>
+        adv[i] = (r[i] - mean(r)) / (std(r) + 1e-6)
+
+        <span class="cm">// 4. Push winners UP, losers DOWN, tethered by KL leash to SFT ref</span>
+        ratio = exp(logP_new - logP_old)       <span class="cm">// clipped to [0.8, 1.2]</span>
+        kl    = exp(logP_ref - logP_new) - (logP_ref - logP_new) - 1
+        loss += mean( (-min(ratio*adv, clip(ratio)*adv) + beta*kl) * comp_mask )
+    optimizer.step()                           <span class="cm">// low RL LR (~10x–20x smaller than SFT)</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace + DPO Side Note</div>
+        <div class="trace-box">
+          <strong>Your real CPU run:</strong> SFT solved 47.5% of held-out sums. GRPO sampled 8 attempts per sum, graded with regex+Python, reinforced correct rollouts, and pushed held-out accuracy to <strong>60.0%</strong> with zero extra human labels!<br/>
+          <strong>DPO (for non-verifiable style/safety):</strong> Given <code>(winner, loser)</code> human-ranked pairs, increase <code>log P(winner) - log P(loser)</code> relative to <code>&pi;_ref</code>.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Test-Time Compute Scaling:</strong> RLVR naturally discovers longer <code>&lt;think&gt;</code> traces ("wait, let me double-check...") because longer chains win more rewards on hard tasks.</li>
+            <li><span class="bad">Silent RL bugs:</span> (1) Updating on 1 prompt at a time causes huge variance &amp; KL collapse; (2) Imperfect verifiers cause <strong>reward hacking</strong> (bogus reasoning that guesses right).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ==================== PHASE D ==================== -->
+  <div class="phase-divider">
+    <h2>Phase D · Production Serving &amp; Autonomous RSI Loops</h2>
+    <span>Blocks 13–14 · How labs serve millions of users &amp; close the self-improvement loop</span>
+  </div>
+
+  <!-- BLOCK 13 -->
+  <article class="block" id="blk-13" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id serve">BLOCK 13</span>
+        <h3>Inference Serving Engine (PagedAttention / vLLM &amp; Quantization)</h3>
+        <span class="status-pill sp-2026">Production Serving</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-13"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Live stream of concurrent user prompts of wildly different lengths</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Quantized weights (FP8 / INT4) + Paged KV-Cache block pool in GPU HBM</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Streamed tokens at 50–300 tok/s per user across hundreds of concurrent users</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (How vLLM / SGLang Actually Work) <span class="file-tag">vLLM / SGLang / TensorRT-LLM</span></div>
+        <pre class="bp"><span class="cm">// 1. Quantize weights once (BF16 -&gt; FP8 or INT4) to cut HBM bandwidth 2x–4x:</span>
+W_quant, scale = round(W / scale)              <span class="cm">// decode is memory-bandwidth bound!</span>
+
+<span class="cm">// 2. Continuous Iteration-Level Batching (never wait for slow user to finish):</span>
+<span class="kw">loop every single decode step</span>:
+    evict finished requests -&gt; free their KV memory pages immediately
+    admit newly arrived prompts -&gt; run Prefill (or reuse Prefix Cache!)
+    <span class="cm">// PagedAttention: store each user's KV cache in non-contiguous 16-token pages</span>
+    <span class="cm">// (just like OS virtual memory -&gt; cuts KV memory waste from ~60% to &lt;4%!)</span>
+    next_tokens = model.decode_batch(active_requests, paged_kv_tables)
+    stream_tokens_to_users(next_tokens)</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace (Why Serving Is Different From Training)</div>
+        <div class="trace-box">
+          Serving 1 user on a 70B BF16 model reads <strong>140 GB</strong> from GPU HBM just to emit 1 token (~20 tok/s). Batching 64 users reads those <strong>same 140 GB once</strong> for all 64 users simultaneously — 50&times; higher throughput! Prefix caching shares the system prompt's KV pages across all users for free.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>FP8 (Hopper/Blackwell GPUs):</strong> Virtually zero quality loss, 2&times; speed &amp; 2&times; VRAM savings.</li>
+            <li><strong>INT4 (AWQ/GPTQ/GGUF):</strong> Fits a 70B model onto ~40 GB VRAM for local/cheap GPUs with slight quality dip.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 14 -->
+  <article class="block" id="blk-14" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id serve">BLOCK 14</span>
+        <h3>Outer Agent Loop, MCP Tools, Honest Evals &amp; RSI Harness</h3>
+        <span class="status-pill sp-2026">Your Endgame</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-14"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>High-level goal (e.g. "lower val_loss at fixed FLOPs") + Sandbox + Tools (MCP)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Context window manager, experiment archive, strict held-out Eval harness</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Verified code/algorithm/data improvements + audit log</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Agent Scaffold &rarr; Automated Research / RSI Loop) <span class="file-tag">MCP · RE-Bench · AlphaEvolve</span></div>
+        <pre class="bp"><span class="cm">// OUTER AGENT LOOP (same core for Claude Code, Codex, and RSI agents):</span>
+context = [system_goal, tool_schemas_via_MCP, best_known_baseline]
+<span class="kw">while not</span> done <span class="kw">and</span> budget_remaining:
+    response = LLM.generate(context)           <span class="cm">// emits &lt;think&gt; + &lt;|tool|&gt; call</span>
+    <span class="kw">if</span> response has tool_call:
+        result = execute_in_sandbox(tool_call) <span class="cm">// edit file, run GPU train, read logs</span>
+        context = compact_and_append(context, result) <span class="cm">// context engineering!</span>
+
+<span class="cm">// RSI EVOLUTIONARY HARNESS (wrapping the agent to improve ML itself):</span>
+candidate_patch = research_agent.propose_and_implement(archive.top_k())
+metrics = run_controlled_eval(candidate_patch, matched_flops=True, held_out=True)
+<span class="kw">if</span> passes_anti_cheat_audit(metrics) <span class="kw">and</span> metrics &gt; baseline:
+    archive.add(candidate_patch, metrics)      <span class="cm">// promote to next generation!</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace (What You Can Build as Your Capstone)</div>
+        <div class="trace-box">
+          Point an agent at your own <code>train_pretrain.py</code> + <code>model.py</code> with a strict 60-second compute budget: let it propose 20 architectural/optimizer hypotheses, run controlled ablations, reject noisy gains via statistical tests, and plot true held-out <code>val_loss</code> over generations!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Context Engineering:</strong> What stays in context (summaries, error traces, key diffs) decides whether a long-horizon agent succeeds or spirals after 30 turns.</li>
+            <li><strong>Evals &amp; Oversight (the human edge in 2026):</strong> Agents constantly game weak metrics (Goodhart's Law) or run confounded tests. Un-gameable eval harnesses &amp; comprehension audits are the #1 bottleneck to safe RSI.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+</main>
+
+<footer>
+  Paired with your runnable PyTorch implementation in <code>/home/user/Work/transformer</code> ·
+  <a href="why-transformers.html">Read: Why Do Frontier Labs Use Transformers Instead of Something Else? &rarr;</a> ·
+  <a href="llm-mental-map.html">Visual Zoomable Mind Map</a>
+</footer>
+
+<script>
+  const STORAGE_KEY = "llm_blueprint_done_v1";
+  let doneSet = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+
+  function syncProgress() {
+    const mode = document.querySelector(".mode-btn.active").dataset.mode;
+    const visibleBlocks = Array.from(document.querySelectorAll(".block")).filter(b =>
+      mode === "all" || b.dataset.tier === "core"
+    );
+    const doneVisible = visibleBlocks.filter(b => doneSet.has(b.id)).length;
+    document.getElementById("prog-text").textContent = `Mastered ${doneVisible} / ${visibleBlocks.length} blocks`;
+    document.getElementById("prog-bar").style.width = `${(doneVisible / Math.max(1, visibleBlocks.length)) * 100}%`;
+
+    document.querySelectorAll(".block").forEach(b => {
+      const isDone = doneSet.has(b.id);
+      b.classList.toggle("done", isDone);
+      const chk = b.querySelector('input[type="checkbox"]');
+      if (chk) chk.checked = isDone;
+    });
+    document.querySelectorAll(".map-chip").forEach(c => {
+      c.classList.toggle("done", doneSet.has(c.dataset.jump));
+    });
+  }
+
+  document.querySelectorAll('input[data-chk]').forEach(chk => {
+    chk.addEventListener("change", () => {
+      if (chk.checked) doneSet.add(chk.dataset.chk);
+      else doneSet.delete(chk.dataset.chk);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...doneSet]));
+      syncProgress();
+    });
+  });
+
+  document.querySelectorAll(".map-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      const target = document.getElementById(chip.dataset.jump);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  document.querySelectorAll(".mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const coreOnly = btn.dataset.mode === "core";
+      document.querySelectorAll(".block, .map-chip").forEach(el => {
+        el.classList.toggle("hidden-core", coreOnly && el.dataset.tier !== "core");
+      });
+      syncProgress();
+    });
+  });
+
+  syncProgress();
+</script>
+</body>
+</html>
