@@ -400,18 +400,18 @@
   <div class="head-inner">
     <div class="brand">
       <h1>Build a Frontier LLM <span>Piece by Piece</span></h1>
-      <p>14 concrete architectural blocks — exact inputs, pseudocode logic, traces &amp; knobs (no Python boilerplate, no dead 1990s architectures)</p>
+      <p>18 concrete architectural blocks — exact inputs, pseudocode logic, traces &amp; knobs (complete 2026 frontier pipeline, nothing obsolete)</p>
     </div>
     <div class="head-actions">
       <div class="mode-switch">
-        <button class="mode-btn active" data-mode="all">Full 2026 Frontier (14 Blocks)</button>
+        <button class="mode-btn active" data-mode="all">Full 2026 Frontier (18 Blocks)</button>
         <button class="mode-btn" data-mode="core">Minimal Core GPT (8 Blocks)</button>
       </div>
       <a class="pill-link" href="why-transformers.html">Why Transformers Won &rarr;</a>
     </div>
   </div>
   <div class="progress-wrap">
-    <span id="prog-text">Mastered 0 / 14 blocks</span>
+    <span id="prog-text">Mastered 0 / 18 blocks</span>
     <div class="bar-bg"><div class="bar-fill" id="prog-bar"></div></div>
   </div>
 </header>
@@ -454,22 +454,35 @@
       </div>
 
       <div class="phase-row">
-        <div class="phase-lbl">C · Training Pipeline</div>
+        <div class="phase-lbl">C · Pre &amp; Mid-Train</div>
         <div class="chip-flow">
           <button class="map-chip" data-jump="blk-10" data-tier="core"><span class="num">10</span>Pretrain + AdamW + 4D</button>
           <span class="flow-arrow">&rarr;</span>
-          <button class="map-chip" data-jump="blk-11" data-tier="frontier"><span class="num">11</span>Chat SFT &amp; Tool Format</button>
-          <span class="flow-arrow">&rarr;</span>
-          <button class="map-chip" data-jump="blk-12" data-tier="frontier"><span class="num">12</span>DPO &amp; GRPO RLVR <span class="ftag">R1/o3</span></button>
+          <button class="map-chip" data-jump="blk-11" data-tier="frontier"><span class="num">11</span>Mid-Train &amp; 1M Context <span class="ftag">ANNEAL</span></button>
         </div>
       </div>
 
       <div class="phase-row">
-        <div class="phase-lbl">D · Production &amp; RSI</div>
+        <div class="phase-lbl">D · Post-Training</div>
         <div class="chip-flow">
-          <button class="map-chip" data-jump="blk-13" data-tier="frontier"><span class="num">13</span>vLLM, KV Cache &amp; Quant</button>
+          <button class="map-chip" data-jump="blk-12" data-tier="frontier"><span class="num">12</span>Chat SFT &amp; Tool Use</button>
           <span class="flow-arrow">&rarr;</span>
-          <button class="map-chip" data-jump="blk-14" data-tier="frontier"><span class="num">14</span>Agents, MCP, Evals &amp; RSI</button>
+          <button class="map-chip" data-jump="blk-13" data-tier="frontier"><span class="num">13</span>RLHF / RLAIF / DPO <span class="ftag">ALIGN</span></button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-14" data-tier="frontier"><span class="num">14</span>GRPO RLVR <span class="ftag">R1/o3</span></button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-15" data-tier="frontier"><span class="num">15</span>Distillation <span class="ftag">FLASH</span></button>
+        </div>
+      </div>
+
+      <div class="phase-row">
+        <div class="phase-lbl">E · Safety, Serve &amp; RSI</div>
+        <div class="chip-flow">
+          <button class="map-chip" data-jump="blk-16" data-tier="frontier"><span class="num">16</span>Safety, Evals &amp; SAEs</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-17" data-tier="frontier"><span class="num">17</span>vLLM, KV Cache &amp; Quant</button>
+          <span class="flow-arrow">&rarr;</span>
+          <button class="map-chip" data-jump="blk-18" data-tier="frontier"><span class="num">18</span>RAG, Agents, MCP &amp; RSI</button>
         </div>
       </div>
     </div>
@@ -937,8 +950,8 @@ accept longest matching prefix + resample first mismatch</pre>
 
   <!-- ==================== PHASE C ==================== -->
   <div class="phase-divider">
-    <h2>Phase C · Training &amp; Turning Base Models into Reasoners</h2>
-    <span>Blocks 10–12 · Pretraining &rarr; Chat SFT &rarr; DPO / GRPO RLVR</span>
+    <h2>Phase C · Pretraining &amp; Mid-Training</h2>
+    <span>Blocks 10–11 · Base pretraining + long-context extension &amp; data annealing</span>
   </div>
 
   <!-- BLOCK 10 -->
@@ -992,19 +1005,73 @@ accept longest matching prefix + resample first mismatch</pre>
     </div>
   </article>
 
-  <!-- BLOCK 11 -->
+  <!-- BLOCK 11 (NEW): MID-TRAINING -->
   <article class="block" id="blk-11" data-tier="frontier">
     <div class="block-head">
       <div class="bh-left">
         <span class="b-id train">BLOCK 11</span>
-        <h3>Post-Training A: Chat SFT &amp; Tool-Use Formatting</h3>
-        <span class="status-pill sp-2026">Chatbot Stage</span>
+        <h3>Mid-Training: Long-Context Extension &amp; Data Annealing</h3>
+        <span class="status-pill sp-2026">Standard at All Labs</span>
       </div>
       <label class="check-lbl"><input type="checkbox" data-chk="blk-11"/> Understood</label>
     </div>
     <div class="contract">
-      <div class="c-cell"><div class="c-lbl">Input</div>Pretrained Base Model + curated multi-turn dialogues &amp; tool-call traces</div>
-      <div class="c-cell"><div class="c-lbl">State / Owned</div>Same exact model weights (fine-tuned at ~5&times;–10&times; lower LR)</div>
+      <div class="c-cell"><div class="c-lbl">Input</div>Base Model trained at short context (4K–8K) + high-purity long documents</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Extended RoPE base <code>theta</code> (500K–10M) + YaRN scaling + Context Parallelism</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>128K–1M-context Base Model with sharp math/code/repo foundations</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Why Labs NEVER Train 1M Context From Step 0) <span class="file-tag">Llama-3 · DeepSeek · Qwen · Gemini</span></div>
+        <pre class="bp"><span class="cm">// Training at T=128K from step 0 wastes 90% of compute on quadratic attention!</span>
+<span class="cm">// Instead, labs run a dedicated Mid-Training stage in the last ~5–10% of tokens:</span>
+
+<span class="cm">// 1. Stretch positional frequencies (RoPE base theta + YaRN):</span>
+model.rope_theta = 10_000 -&gt; 1_000_000         <span class="cm">// slow down low-freq rotations</span>
+
+<span class="cm">// 2. Staged context ramp (e.g. 8K -&gt; 32K -&gt; 128K -&gt; 1M):</span>
+<span class="kw">for</span> seq_len <span class="kw">in</span> [32K, 128K, 1M]:
+    batch = sample_long_repos_and_books(len = seq_len)
+    train_with_ring_context_parallelism(model, batch)
+
+<span class="cm">// 3. Quality Annealing (rapid LR decay to ~0 on ultra-clean STEM/code/synthetic):</span>
+anneal_lr_to_zero(model, highest_quality_data) <span class="cm">// massive reasoning jump!</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          90% of a 15-trillion-token run happens fast at <code>T = 4K–8K</code>. Then in the final ~500B–1T tokens, RoPE is stretched to <code>128K–1M</code> while swapping noisy web crawl for textbooks, full GitHub repositories, and synthetic reasoning traces.
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Context Parallelism (Ring Attention):</strong> Splits a single 1M-token sequence across multiple GPUs so K/V blocks pass in a ring without OOM.</li>
+            <li><span class="bad">Silent bug:</span> Jumping straight from 4K to 1M without raising <code>rope_theta</code> causes perplexity to explode past position 4,096!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ==================== PHASE D ==================== -->
+  <div class="phase-divider">
+    <h2>Phase D · Post-Training, Alignment, Reasoning RL &amp; Distillation</h2>
+    <span>Blocks 12–15 · SFT &rarr; RLHF / RLAIF / DPO &rarr; GRPO RLVR &rarr; Distillation</span>
+  </div>
+
+  <!-- BLOCK 12 (RENUMBERED SFT) -->
+  <article class="block" id="blk-12" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id train">BLOCK 12</span>
+        <h3>Chat SFT, Tool-Use Formatting &amp; LoRA</h3>
+        <span class="status-pill sp-2026">Chatbot Stage</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-12"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Mid-Trained Base Model + curated multi-turn dialogues &amp; tool-call traces</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Same exact model weights (fine-tuned at ~5&times;–10&times; lower LR) or LoRA adapters</div>
       <div class="c-cell"><div class="c-lbl">Output</div>Instruction-following Chatbot that emits structured tool calls &amp; stops cleanly</div>
     </div>
     <div class="block-body">
@@ -1041,19 +1108,75 @@ loss.backward() ; optimizer.step()</pre>
     </div>
   </article>
 
-  <!-- BLOCK 12 -->
-  <article class="block" id="blk-12" data-tier="frontier">
+  <!-- BLOCK 13 (NEW): RLHF, RLAIF / CONSTITUTIONAL AI, REWARD MODEL & DPO -->
+  <article class="block" id="blk-13" data-tier="frontier">
     <div class="block-head">
       <div class="bh-left">
-        <span class="b-id train">BLOCK 12</span>
-        <h3>Post-Training B: Alignment (DPO) &amp; Reasoning RL (GRPO / RLVR)</h3>
-        <span class="status-pill sp-2026">DeepSeek-R1 / o3 / Thinking</span>
+        <span class="b-id train">BLOCK 13</span>
+        <h3>Reward Modeling, RLHF, RLAIF (Constitutional AI) &amp; DPO</h3>
+        <span class="status-pill sp-2026">Still Core at All Labs</span>
       </div>
-      <label class="check-lbl"><input type="checkbox" data-chk="blk-12"/> Understood</label>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-13"/> Understood</label>
     </div>
     <div class="contract">
-      <div class="c-cell"><div class="c-lbl">Input</div>SFT Policy <code>&pi;</code> + Frozen Reference <code>&pi;_ref</code> + Verifiable Tasks (math, unit tests, proofs)</div>
-      <div class="c-cell"><div class="c-lbl">State / Owned</div>Policy weights <code>&theta;</code> (no Value Critic, no Reward Model needed in GRPO!)</div>
+      <div class="c-cell"><div class="c-lbl">Input</div>SFT Model + Pairwise preferences <code>(prompt, y_winner &gt; y_loser)</code> from humans or AI judges</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Reward Model <code>R_phi</code> (Transformer + 1 scalar output head) + Frozen Reference <code>&pi;_ref</code></div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Aligned Assistant (helpful, honest, clear style, safe refusals on open-ended tasks)</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Why RLHF Still Matters Alongside RLVR) <span class="file-tag">InstructGPT · Constitutional AI · DPO</span></div>
+        <pre class="bp"><span class="cm">// You CANNOT write a Python unit test for "clear writing", "honesty", or "safe refusal".</span>
+<span class="cm">// That is why RLHF / RLAIF is STILL used at Anthropic, OpenAI &amp; Google in 2026:</span>
+
+<span class="cm">// STEP 1 — Collect Preference Pairs (Human raters OR AI Judge w/ Constitution):</span>
+<span class="cm">//   RLAIF / Constitutional AI: AI critiques &amp; picks winner using written principles</span>
+
+<span class="cm">// STEP 2 — Train Reward Model R(prompt, reply) -&gt; single scalar score:</span>
+<span class="kw">for</span> (q, y_win, y_lose) <span class="kw">in</span> preference_pairs:
+    loss_RM = -log( sigmoid( R(q, y_win) - R(q, y_lose) ) )  <span class="cm">// Bradley-Terry loss</span>
+
+<span class="cm">// STEP 3A — Online RLHF (PPO or GRPO optimizing R_phi - beta * KL(π || π_ref)):</span>
+rollouts = policy.generate(q) ;  rewards = R(q, rollouts)
+update_policy_with_PPO_or_GRPO(rollouts, rewards, kl_ref = π_ref)
+
+<span class="cm">// STEP 3B — Offline Shortcut (DPO: skips training a separate Reward Model!):</span>
+margin  = log(π(y_win)/π_ref(y_win)) - log(π(y_lose)/π_ref(y_lose))
+loss_DPO = -log( sigmoid( beta * margin ) )</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace (RLHF vs DPO vs RLVR)</div>
+        <div class="trace-box">
+          Prompt: <code>"Explain quantum entanglement simply"</code>.<br/>
+          <strong>y_win:</strong> crisp 3-sentence intuition → RM scores <code>+2.4</code>.<br/>
+          <strong>y_lose:</strong> verbose 900-word textbook dump → RM scores <code>-1.1</code>.<br/>
+          RLHF pushes the policy toward <code>+2.4</code> answers while the KL leash prevents sycophancy or reward hacking!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>RLHF vs RLVR split in 2026:</strong> Labs combine BOTH in multi-reward RL — <em>verifiers</em> grade math/code (Block 14), while <em>Reward Models / Rubrics</em> grade open-ended helpfulness, tone &amp; safety (Block 13).</li>
+            <li><strong>DPO vs Online RLHF:</strong> DPO is way simpler (2 models in VRAM instead of 4), but online RLHF (PPO/GRPO) outperforms DPO at the frontier because it sees its <em>own</em> live mistakes.</li>
+            <li><span class="bad">Classic RLHF bug — Sycophancy &amp; Length Bias:</span> Human raters accidentally prefer longer, flattering answers → the Reward Model learns to reward verbosity &amp; agreeing with wrong users unless carefully debiased!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 14 (RENUMBERED GRPO RLVR) -->
+  <article class="block" id="blk-14" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id train">BLOCK 14</span>
+        <h3>Reasoning RL: GRPO / RLVR &amp; Test-Time Compute</h3>
+        <span class="status-pill sp-2026">DeepSeek-R1 / o3 / Thinking</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-14"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>SFT Policy <code>&pi;</code> + Frozen Reference <code>&pi;_ref</code> + Verifiable Tasks (math, unit tests, compilers)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Policy weights <code>&theta;</code> (no Value Critic, no Neural Reward Model needed!)</div>
       <div class="c-cell"><div class="c-lbl">Output</div>Reasoning Model that uses long <code>&lt;think&gt;</code> chains, self-checks &amp; backtracks</div>
     </div>
     <div class="block-body">
@@ -1078,37 +1201,130 @@ loss.backward() ; optimizer.step()</pre>
     optimizer.step()                           <span class="cm">// low RL LR (~10x–20x smaller than SFT)</span></pre>
       </div>
       <div>
-        <div class="panel-h">Concrete Trace + DPO Side Note</div>
+        <div class="panel-h">Concrete Trace</div>
         <div class="trace-box">
-          <strong>Your real CPU run:</strong> SFT solved 47.5% of held-out sums. GRPO sampled 8 attempts per sum, graded with regex+Python, reinforced correct rollouts, and pushed held-out accuracy to <strong>60.0%</strong> with zero extra human labels!<br/>
-          <strong>DPO (for non-verifiable style/safety):</strong> Given <code>(winner, loser)</code> human-ranked pairs, increase <code>log P(winner) - log P(loser)</code> relative to <code>&pi;_ref</code>.
+          <strong>Your real CPU run:</strong> SFT solved 47.5% of held-out sums. GRPO sampled 8 attempts per sum, graded with regex+Python, reinforced correct rollouts, and pushed held-out accuracy to <strong>60.0%</strong> with zero extra human labels! At frontier scale, this exact loop produces emergent <code>&lt;think&gt;</code> backtracking ("wait, let me check that edge case...").
         </div>
         <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
         <div class="knobs">
           <ul>
-            <li><strong>Test-Time Compute Scaling:</strong> RLVR naturally discovers longer <code>&lt;think&gt;</code> traces ("wait, let me double-check...") because longer chains win more rewards on hard tasks.</li>
-            <li><span class="bad">Silent RL bugs:</span> (1) Updating on 1 prompt at a time causes huge variance &amp; KL collapse; (2) Imperfect verifiers cause <strong>reward hacking</strong> (bogus reasoning that guesses right).</li>
+            <li><strong>Test-Time Compute Scaling:</strong> Giving the model a larger thinking-token budget at inference lets it trade extra compute for dramatically higher accuracy on hard math/coding.</li>
+            <li><span class="bad">Silent RL bugs:</span> (1) Updating on 1 prompt at a time causes huge variance &amp; KL collapse; (2) Weak verifiers cause <strong>reward hacking</strong> (e.g. modifying unit tests instead of fixing the bug!).</li>
           </ul>
         </div>
       </div>
     </div>
   </article>
 
-  <!-- ==================== PHASE D ==================== -->
-  <div class="phase-divider">
-    <h2>Phase D · Production Serving &amp; Autonomous RSI Loops</h2>
-    <span>Blocks 13–14 · How labs serve millions of users &amp; close the self-improvement loop</span>
-  </div>
-
-  <!-- BLOCK 13 -->
-  <article class="block" id="blk-13" data-tier="frontier">
+  <!-- BLOCK 15 (NEW): KNOWLEDGE DISTILLATION -->
+  <article class="block" id="blk-15" data-tier="frontier">
     <div class="block-head">
       <div class="bh-left">
-        <span class="b-id serve">BLOCK 13</span>
+        <span class="b-id train">BLOCK 15</span>
+        <h3>Knowledge Distillation (Frontier Teacher &rarr; Fast Small Student)</h3>
+        <span class="status-pill sp-2026">Flash / Haiku / Mini</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-15"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Giant Teacher Model (e.g. 600B) + Small Student Model (e.g. 7B–32B)</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Student weights <code>&theta;_student</code> (Teacher is frozen!)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Fast, cheap small model with 80–95% of the giant teacher's intelligence</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (Two Real Distillation Methods Used in 2026) <span class="file-tag">Gemini Flash · Claude Haiku · R1-Distill</span></div>
+        <pre class="bp"><span class="cm">// METHOD 1 — Sequence-Level Distillation (how DeepSeek-R1-Distill-Qwen works):</span>
+traces = teacher.generate(prompts, keep_only_verified_correct = True)
+sft_train(student, traces)                     <span class="cm">// teaches student the teacher's &lt;think&gt; style!</span>
+
+<span class="cm">// METHOD 2 — Logit-Level Distillation (richer "dark knowledge" — used inside labs):</span>
+<span class="kw">for</span> batch <span class="kw">in</span> data:
+    P_teacher = softmax( teacher(batch) / T )  <span class="cm">// full probability distribution over V!</span>
+    P_student = softmax( student(batch) / T )
+    <span class="cm">// Match not just the #1 word, but the teacher's uncertainty over runner-up words:</span>
+    loss = alpha * KL(P_teacher || P_student) + (1 - alpha) * cross_entropy(student, y)
+    loss.backward() ; optimizer.step()</pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Instead of training a 7B model from scratch on raw RL (hard!), DeepSeek generated 800K verified reasoning traces from 671B R1 and distilled them into Qwen-7B/32B — instantly crushing pure-RL 32B models at a fraction of the compute!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>On-Policy Distillation (2026 upgrade):</strong> Let the <em>student</em> generate rollouts and have the frozen <em>teacher</em> grade every token's logits on those student rollouts — eliminates exposure bias!</li>
+            <li><strong>Why labs love it:</strong> You pay the huge compute cost ONCE to train one giant flagship Teacher, then distill cheap, blazing-fast Flash/Haiku/Mini models for 90% of production traffic.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ==================== PHASE E ==================== -->
+  <div class="phase-divider">
+    <h2>Phase E · Safety, Production Serving &amp; Autonomous RSI Systems</h2>
+    <span>Blocks 16–18 · Red-teaming &amp; Interpretability &rarr; vLLM Serving &rarr; RAG, Agents &amp; RSI</span>
+  </div>
+
+  <!-- BLOCK 16 (NEW): SAFETY, RED-TEAMING, EVALS & INTERPRETABILITY -->
+  <article class="block" id="blk-16" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id serve">BLOCK 16</span>
+        <h3>Safety, Red-Teaming, Benchmarks &amp; Mechanistic Interpretability (SAEs)</h3>
+        <span class="status-pill sp-2026">Pre-Release &amp; Oversight</span>
+      </div>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-16"/> Understood</label>
+    </div>
+    <div class="contract">
+      <div class="c-cell"><div class="c-lbl">Input</div>Candidate Post-Trained Model + Adversarial Prompts + Held-Out Eval Suites</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Eval harness (SWE-bench, GPQA, RE-Bench), Red-team agents, Sparse Autoencoders (SAEs)</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Calibrated release checkpoint + Capability/Safety Scorecard + Feature Circuits</div>
+    </div>
+    <div class="block-body">
+      <div>
+        <div class="panel-h">Block Logic (How Frontier Labs Audit &amp; Inspect Models) <span class="file-tag">Anthropic SAEs · Inspect · METR Evals</span></div>
+        <pre class="bp"><span class="cm">// 1. Automated Red-Teaming &amp; Refusal Calibration:</span>
+attacks = red_team_agent.generate_jailbreaks(policy_categories)
+failures = [a <span class="kw">for</span> a <span class="kw">in</span> attacks <span class="kw">if</span> model(a) violates_safety]
+false_refusals = [b <span class="kw">for</span> b <span class="kw">in</span> benign_prompts <span class="kw">if</span> model(b) wrongly_refuses]
+retrain_targeted_sft_or_rl(failures, false_refusals)
+
+<span class="cm">// 2. Pre-release Capability &amp; Dangerous-Capability Evals (decontaminated!):</span>
+scores = eval_suite(model, [SWE_bench, GPQA, AIME, ARC_AGI, Cyber_Bio_Evals, RE_Bench])
+
+<span class="cm">// 3. Mechanistic Interpretability — Sparse Autoencoder (SAE) on Residual Stream:</span>
+<span class="cm">//   Untangles superposition by mapping C dims -&gt; 16x–64x sparse interpretable features</span>
+features = ReLU( (x - b) @ W_enc )             <span class="cm">// L1 penalty forces &gt;99% zeros</span>
+x_recon  = features @ W_dec + b                <span class="cm">// minimize ||x - x_recon||² + λ||f||₁</span></pre>
+      </div>
+      <div>
+        <div class="panel-h">Concrete Trace</div>
+        <div class="trace-box">
+          Running an SAE on a middle layer of Claude extracts mono-semantic features ("Golden Gate Bridge", "SQL injection bug", "deception/sycophancy"). Researchers can literally inspect which features fire during a reasoning trace — or clamp a feature up/down to steer behavior!
+        </div>
+        <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
+        <div class="knobs">
+          <ul>
+            <li><strong>Over-refusal tradeoff:</strong> Naive safety fine-tuning breaks helpfulness (refusing <code>"how to kill a Linux process"</code>). Labs explicitly balance harmful-refusal vs benign-helpfulness curves.</li>
+            <li><strong>Critical for RSI:</strong> Oversight &amp; comprehension audits (spotting deceptive alignment or reward-hacking inside self-improving loops) are half of frontier RSI research.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- BLOCK 17 (RENUMBERED SERVING) -->
+  <article class="block" id="blk-17" data-tier="frontier">
+    <div class="block-head">
+      <div class="bh-left">
+        <span class="b-id serve">BLOCK 17</span>
         <h3>Inference Serving Engine (PagedAttention / vLLM &amp; Quantization)</h3>
         <span class="status-pill sp-2026">Production Serving</span>
       </div>
-      <label class="check-lbl"><input type="checkbox" data-chk="blk-13"/> Understood</label>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-17"/> Understood</label>
     </div>
     <div class="contract">
       <div class="c-cell"><div class="c-lbl">Input</div>Live stream of concurrent user prompts of wildly different lengths</div>
@@ -1146,42 +1362,46 @@ W_quant, scale = round(W / scale)              <span class="cm">// decode is mem
     </div>
   </article>
 
-  <!-- BLOCK 14 -->
-  <article class="block" id="blk-14" data-tier="frontier">
+  <!-- BLOCK 18 (RENUMBERED + EXPANDED WITH RAG) -->
+  <article class="block" id="blk-18" data-tier="frontier">
     <div class="block-head">
       <div class="bh-left">
-        <span class="b-id serve">BLOCK 14</span>
-        <h3>Outer Agent Loop, MCP Tools, Honest Evals &amp; RSI Harness</h3>
+        <span class="b-id serve">BLOCK 18</span>
+        <h3>Outer Systems: RAG / Embeddings, Agents, MCP &amp; RSI Harness</h3>
         <span class="status-pill sp-2026">Your Endgame</span>
       </div>
-      <label class="check-lbl"><input type="checkbox" data-chk="blk-14"/> Understood</label>
+      <label class="check-lbl"><input type="checkbox" data-chk="blk-18"/> Understood</label>
     </div>
     <div class="contract">
-      <div class="c-cell"><div class="c-lbl">Input</div>High-level goal (e.g. "lower val_loss at fixed FLOPs") + Sandbox + Tools (MCP)</div>
-      <div class="c-cell"><div class="c-lbl">State / Owned</div>Context window manager, experiment archive, strict held-out Eval harness</div>
-      <div class="c-cell"><div class="c-lbl">Output</div>Verified code/algorithm/data improvements + audit log</div>
+      <div class="c-cell"><div class="c-lbl">Input</div>Goal + External Knowledge Base + Tools (MCP) + Sandboxed Compute</div>
+      <div class="c-cell"><div class="c-lbl">State / Owned</div>Vector Index (RAG), Context Manager, Experiment Archive &amp; Held-Out Evals</div>
+      <div class="c-cell"><div class="c-lbl">Output</div>Grounded answers, multi-step actions, or verified ML research improvements</div>
     </div>
     <div class="block-body">
       <div>
-        <div class="panel-h">Block Logic (Agent Scaffold &rarr; Automated Research / RSI Loop) <span class="file-tag">MCP · RE-Bench · AlphaEvolve</span></div>
-        <pre class="bp"><span class="cm">// OUTER AGENT LOOP (same core for Claude Code, Codex, and RSI agents):</span>
-context = [system_goal, tool_schemas_via_MCP, best_known_baseline]
+        <div class="panel-h">Block Logic (RAG + Agent Loop + RSI Evolutionary Loop) <span class="file-tag">MCP · A2A · Qdrant · AlphaEvolve</span></div>
+        <pre class="bp"><span class="cm">// 1. RAG (External Long-Term Memory beyond the context window):</span>
+q_vec = embed_model(user_query)
+top_chunks = vector_db.cosine_search(q_vec, k=10) -&gt; rerank -&gt; inject into context
+
+<span class="cm">// 2. OUTER AGENT LOOP (Claude Code, Codex, deep-research &amp; RSI agents):</span>
+context = [system_goal, tool_schemas_via_MCP, top_chunks]
 <span class="kw">while not</span> done <span class="kw">and</span> budget_remaining:
     response = LLM.generate(context)           <span class="cm">// emits &lt;think&gt; + &lt;|tool|&gt; call</span>
     <span class="kw">if</span> response has tool_call:
-        result = execute_in_sandbox(tool_call) <span class="cm">// edit file, run GPU train, read logs</span>
+        result = execute_in_sandbox(tool_call) <span class="cm">// edit code, run GPU train, read logs</span>
         context = compact_and_append(context, result) <span class="cm">// context engineering!</span>
 
-<span class="cm">// RSI EVOLUTIONARY HARNESS (wrapping the agent to improve ML itself):</span>
-candidate_patch = research_agent.propose_and_implement(archive.top_k())
-metrics = run_controlled_eval(candidate_patch, matched_flops=True, held_out=True)
+<span class="cm">// 3. RSI EVOLUTIONARY HARNESS (AI improving AI training &amp; algorithms):</span>
+patch = research_agent.propose_and_implement(archive.top_k())
+metrics = run_controlled_eval(patch, matched_flops=True, held_out=True)
 <span class="kw">if</span> passes_anti_cheat_audit(metrics) <span class="kw">and</span> metrics &gt; baseline:
-    archive.add(candidate_patch, metrics)      <span class="cm">// promote to next generation!</span></pre>
+    archive.add(patch, metrics)                <span class="cm">// promote to next generation!</span></pre>
       </div>
       <div>
-        <div class="panel-h">Concrete Trace (What You Can Build as Your Capstone)</div>
+        <div class="panel-h">Concrete Trace (Your Phase 6 Capstone)</div>
         <div class="trace-box">
-          Point an agent at your own <code>train_pretrain.py</code> + <code>model.py</code> with a strict 60-second compute budget: let it propose 20 architectural/optimizer hypotheses, run controlled ablations, reject noisy gains via statistical tests, and plot true held-out <code>val_loss</code> over generations!
+          Point an agent at your own <code>train_pretrain.py</code> + <code>model.py</code> with a strict 60-second compute budget: let it propose 20 architectural/optimizer hypotheses, run controlled ablations, reject noisy gains via statistical tests, and plot true held-out <code>val_loss</code> across generations!
         </div>
         <div class="panel-h">Architect's Knobs &amp; Gotchas</div>
         <div class="knobs">
